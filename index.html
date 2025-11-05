@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Isometric Fantasy Game</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      position: fixed;
+      background: linear-gradient(135deg, #87ceeb 0%, #6ba3d8 100%);
+      font-family: 'Arial', sans-serif;
+    }
+
+    #game-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    #loading {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      color: white;
+      font-size: 24px;
+      text-align: center;
+    }
+
+    #context-menu {
+      position: absolute;
+      background: rgba(30, 30, 30, 0.95);
+      border: 2px solid rgba(100, 100, 100, 0.8);
+      border-radius: 6px;
+      padding: 4px 0;
+      min-width: 150px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+      display: none;
+      z-index: 1000;
+      font-size: 14px;
+    }
+
+    .context-menu-item {
+      padding: 8px 16px;
+      color: #fff;
+      cursor: pointer;
+      transition: background 0.2s;
+      user-select: none;
+    }
+
+    .context-menu-item:hover {
+      background: rgba(100, 100, 255, 0.3);
+    }
+
+    .context-menu-item.disabled {
+      color: #666;
+      cursor: not-allowed;
+    }
+
+    .context-menu-item.disabled:hover {
+      background: transparent;
+    }
+
+    .context-menu-divider {
+      height: 1px;
+      background: rgba(100, 100, 100, 0.5);
+      margin: 4px 8px;
+    }
+  </style>
+</head>
+<body>
+  <div id="loading">Loading...</div>
+  <canvas id="game-canvas"></canvas>
+  <div id="context-menu"></div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
