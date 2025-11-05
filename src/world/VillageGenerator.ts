@@ -1,6 +1,6 @@
 import { Village, Building } from './Village';
 import { TileMap } from './TileMap';
-import { GameObjectType } from '../entities/GameObject';
+import { SimpleHouse } from '../entities/SimpleHouse';
 
 /**
  * Generates villages in the world
@@ -153,25 +153,22 @@ export class VillageGenerator {
   }
 
   /**
-   * Generate buildings in a village
+   * Generate buildings in a village using new SimpleHouse system
    */
   private static generateVillageBuildings(village: Village, tileMap: TileMap): void {
-    const numBuildings = 12; // Many houses for a full village!
+    const numBuildings = 3; // Start with fewer houses for testing
 
-    console.log(`🏘️ Generating ${numBuildings} buildings for village...`);
+    console.log(`🏘️ Generating ${numBuildings} houses for village...`);
 
-    // Always add one trading post
-    this.addTradingPost(village, tileMap);
-
-    // Add many houses in a grid/circular pattern
-    for (let i = 0; i < numBuildings - 1; i++) {
-      const success = this.addHouse(village, tileMap);
+    // Add houses in a circular pattern around village center
+    for (let i = 0; i < numBuildings; i++) {
+      const success = this.addSimpleHouse(village, tileMap);
       if (!success) {
         console.log(`⚠️ Failed to place house ${i + 1}`);
       }
     }
 
-    console.log(`✅ Village has ${village.buildings.length} buildings total`);
+    console.log(`✅ Village has ${village.buildings.length} houses total`);
   }
 
   /**
@@ -194,33 +191,45 @@ export class VillageGenerator {
   }
 
   /**
-   * Add a house to the village
+   * Add a simple block-based house to the village
    */
-  private static addHouse(village: Village, tileMap: TileMap): boolean {
+  private static addSimpleHouse(village: Village, tileMap: TileMap): boolean {
     // Try to find a spot around the village center
-    const attempts = 100; // More attempts for placing many houses
+    const attempts = 100;
+    const houseSize = 4; // 4x4 house
+
     for (let i = 0; i < attempts; i++) {
       const angle = Math.random() * Math.PI * 2;
-      const distance = 5 + Math.random() * 15; // 5-20 tiles away (spread out more)
+      const distance = 5 + Math.random() * 15; // 5-20 tiles away
       const x = Math.floor(village.centerX + Math.cos(angle) * distance);
       const z = Math.floor(village.centerZ + Math.sin(angle) * distance);
 
-      // Check if space is available for 4x4 house
-      if (this.isSpaceAvailable(x, z, 4, 4, village, tileMap)) {
+      // Check if space is available for house
+      if (this.isSpaceAvailable(x, z, houseSize, houseSize, village, tileMap)) {
+        // Get tile height at this position
+        const tileData = tileMap.getTileData(x, z);
+        const tileHeight = tileData ? tileData.height : 0;
+
+        // Create the house
+        const house = new SimpleHouse(x, z, tileHeight);
+
+        // Add to scene
+        tileMap.getGroup().add(house.getGroup());
+
+        // Mark tiles as occupied in village (for spacing)
         const building: Building = {
           type: 'house',
           x,
           z,
-          width: 4,  // 4 tiles wide
-          depth: 4,  // 4 tiles deep
+          width: houseSize,
+          depth: houseSize,
           doorX: 1,
-          doorZ: 3,
-          hasInterior: true,
+          doorZ: 0, // Front door
+          hasInterior: false,
         };
-
         village.addBuilding(building);
-        this.placeBuilding(building, tileMap);
-        console.log(`  🏠 House placed at (${x}, ${z})`);
+
+        console.log(`  🏠 Simple house placed at (${x}, ${z})`);
         return true;
       }
     }
