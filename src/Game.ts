@@ -4,7 +4,6 @@ import {
   AmbientLight,
   DirectionalLight,
   HemisphereLight,
-  Fog,
   Vector3,
   GridHelper,
   Clock,
@@ -93,9 +92,6 @@ export class Game {
     // Initialize scene
     this.scene = new Scene();
     this.scene.background = null; // Transparent for gradient background
-
-    // Add atmospheric fog for depth and ambiance
-    this.scene.fog = new Fog(0x87ceeb, 50, 150); // Sky blue fog, starts at 50 units, fully obscured at 150
 
     // Initialize fishing system
     this.fishingSystem = new FishingSystem(this.scene);
