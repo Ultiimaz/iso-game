@@ -27,6 +27,8 @@ import { CraftingUI } from './ui/CraftingUI';
 import { TradingSystem } from './systems/TradingSystem';
 import { TradingUI } from './ui/TradingUI';
 import { FishingSystem, FishingState } from './systems/FishingSystem';
+import { DayNightCycle } from './systems/DayNightCycle';
+import { TimeDisplay } from './ui/TimeDisplay';
 import { Village } from './world/Village';
 import { VillageGenerator } from './world/VillageGenerator';
 import { InteriorManager } from './world/InteriorManager';
@@ -56,8 +58,17 @@ export class Game {
   private tradingUI: TradingUI;
   private interiorManager: InteriorManager;
   private fishingSystem: FishingSystem | null = null;
+  private dayNightCycle: DayNightCycle | null = null;
+  private timeDisplay: TimeDisplay | null = null;
   private villages: Village[] = [];
   private villagers: Villager[] = [];
+
+  // Lighting references for day/night cycle
+  private sunLight: DirectionalLight | null = null;
+  private hemisphereLight: HemisphereLight | null = null;
+  private ambientLight: AmbientLight | null = null;
+  private fillLight: DirectionalLight | null = null;
+  private rimLight: DirectionalLight | null = null;
 
   // Currently hovered tile
   private hoveredTile: { x: number; z: number } | null = null;
@@ -118,45 +129,61 @@ export class Game {
    */
   private setupLighting(): void {
     // Hemisphere light for realistic sky/ground ambient lighting
-    const hemisphereLight = new HemisphereLight(
+    this.hemisphereLight = new HemisphereLight(
       0xffffeb, // Sky color - warm white
       0x7dd3fc, // Ground color - light blue (matches water)
       0.6
     );
-    this.scene.add(hemisphereLight);
+    this.scene.add(this.hemisphereLight);
 
     // Subtle ambient light for base illumination
-    const ambientLight = new AmbientLight(0xfff4e6, 0.3); // Warm white, reduced intensity
-    this.scene.add(ambientLight);
+    this.ambientLight = new AmbientLight(0xfff4e6, 0.3); // Warm white, reduced intensity
+    this.scene.add(this.ambientLight);
 
     // Main directional light (sun) with enhanced shadows
-    const sunLight = new DirectionalLight(0xfffaed, 0.8); // Bright warm sunlight
-    sunLight.position.set(50, 100, 50);
-    sunLight.castShadow = true;
+    this.sunLight = new DirectionalLight(0xfffaed, 0.8); // Bright warm sunlight
+    this.sunLight.position.set(50, 100, 50);
+    this.sunLight.castShadow = true;
 
     // Enhanced shadow properties for better quality
-    sunLight.shadow.mapSize.width = 2048; // Higher resolution
-    sunLight.shadow.mapSize.height = 2048;
-    sunLight.shadow.camera.near = 0.5;
-    sunLight.shadow.camera.far = 500;
-    sunLight.shadow.camera.left = -60;
-    sunLight.shadow.camera.right = 60;
-    sunLight.shadow.camera.top = 60;
-    sunLight.shadow.camera.bottom = -60;
-    sunLight.shadow.bias = -0.00005; // Reduced bias for sharper shadows
-    sunLight.shadow.normalBias = 0.02;
+    this.sunLight.shadow.mapSize.width = 2048; // Higher resolution
+    this.sunLight.shadow.mapSize.height = 2048;
+    this.sunLight.shadow.camera.near = 0.5;
+    this.sunLight.shadow.camera.far = 500;
+    this.sunLight.shadow.camera.left = -60;
+    this.sunLight.shadow.camera.right = 60;
+    this.sunLight.shadow.camera.top = 60;
+    this.sunLight.shadow.camera.bottom = -60;
+    this.sunLight.shadow.bias = -0.00005; // Reduced bias for sharper shadows
+    this.sunLight.shadow.normalBias = 0.02;
 
-    this.scene.add(sunLight);
+    this.scene.add(this.sunLight);
 
     // Secondary fill light with cooler blue tone for contrast and depth
-    const fillLight = new DirectionalLight(0x9ec8ff, 0.4); // Cool sky blue, slightly stronger
-    fillLight.position.set(-40, 60, -40);
-    this.scene.add(fillLight);
+    this.fillLight = new DirectionalLight(0x9ec8ff, 0.4); // Cool sky blue, slightly stronger
+    this.fillLight.position.set(-40, 60, -40);
+    this.scene.add(this.fillLight);
 
     // Rim light for character definition and highlights
-    const rimLight = new DirectionalLight(0xffd9a8, 0.3); // Warm golden rim
-    rimLight.position.set(0, 40, -60);
-    this.scene.add(rimLight);
+    this.rimLight = new DirectionalLight(0xffd9a8, 0.3); // Warm golden rim
+    this.rimLight.position.set(0, 40, -60);
+    this.scene.add(this.rimLight);
+
+    // Create day/night cycle system (starts at morning, 10 minute cycle)
+    this.dayNightCycle = new DayNightCycle(
+      this.scene,
+      this.sunLight,
+      this.hemisphereLight,
+      this.ambientLight,
+      this.fillLight,
+      this.rimLight,
+      0.25 // Start at morning (6:00 AM)
+    );
+
+    // Create time display UI
+    this.timeDisplay = new TimeDisplay(this.dayNightCycle);
+
+    console.log('🌅 Day/night cycle initialized (10 minute cycle)');
   }
 
   /**
@@ -357,6 +384,16 @@ export class Game {
           this.inventory.addItem(fish.fishType, 1);
           console.log(`🐟 Added ${fish.displayName} to inventory!`);
         }
+      }
+    }
+
+    // Update day/night cycle
+    if (this.dayNightCycle) {
+      this.dayNightCycle.update(deltaTime);
+
+      // Update time display every frame
+      if (this.timeDisplay) {
+        this.timeDisplay.update();
       }
     }
 
