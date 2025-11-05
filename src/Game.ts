@@ -287,6 +287,52 @@ export class Game {
         player.setAnimation(data.animation);
       }
     });
+
+    // Handle object destroyed
+    this.networkManager.onObjectDestroyed((data) => {
+      if (!this.tileMap) return;
+
+      console.log(`🪓 Object destroyed at (${data.x}, ${data.z}) - ${data.objectType}`);
+
+      // Remove object from local world
+      this.tileMap.removeObject(data.x, data.z);
+
+      // Stop character animation if this was our object
+      if (this.character && this.pendingTreeChop &&
+          this.pendingTreeChop.x === data.x && this.pendingTreeChop.z === data.z) {
+        this.character.stopChopping();
+        this.pendingTreeChop = null;
+      }
+    });
+
+    // Handle item dropped
+    this.networkManager.onItemDropped((data) => {
+      if (!this.tileMap) return;
+
+      console.log(`📦 Item dropped at (${data.x}, ${data.z}) - ${data.itemType}`);
+
+      // Add dropped item to local world
+      this.tileMap.dropItem(data.itemType as any, data.x, data.z);
+    });
+
+    // Handle item picked up
+    this.networkManager.onItemPickedUp((data) => {
+      if (!this.tileMap) return;
+
+      console.log(`✅ Item picked up at (${data.x}, ${data.z}) by ${data.playerId}`);
+
+      // Remove item from local world (for all players)
+      const existingItem = this.tileMap.hasDroppedItem(data.x, data.z);
+      if (existingItem) {
+        this.tileMap.pickupItem(data.x, data.z);
+      }
+
+      // If this is our player, add to inventory
+      if (this.networkManager && data.playerId === this.networkManager.getPlayerId()) {
+        this.inventory.addItem(data.itemType as any, 1);
+        console.log(`🎒 Added ${data.itemType} to your inventory`);
+      }
+    });
   }
 
   /**
@@ -429,10 +475,17 @@ export class Game {
 
       // Check for item pickup
       if (this.tileMap.hasDroppedItem(charPos.x, charPos.z)) {
-        const itemType = this.tileMap.pickupItem(charPos.x, charPos.z);
-        if (itemType) {
-          this.inventory.addItem(itemType, 1);
-          console.log(`🎒 Added ${itemType} to inventory`);
+        // In multiplayer, send pickup request to server
+        if (this.networkManager && this.networkManager.isConnected()) {
+          this.networkManager.sendItemPickup(charPos.x, charPos.z);
+          // Server will handle the pickup and broadcast to all clients
+        } else {
+          // Single-player: pickup immediately
+          const itemType = this.tileMap.pickupItem(charPos.x, charPos.z);
+          if (itemType) {
+            this.inventory.addItem(itemType, 1);
+            console.log(`🎒 Added ${itemType} to inventory`);
+          }
         }
       }
 
@@ -453,7 +506,14 @@ export class Game {
             this.character.startMining();
           }
 
-          obj.startChopping();
+          // In multiplayer, send interaction request to server
+          if (this.networkManager && this.networkManager.isConnected()) {
+            const action = objType === 'tree' ? 'chop' : 'mine';
+            this.networkManager.sendInteractObject(this.pendingTreeChop.x, this.pendingTreeChop.z, action);
+          } else {
+            // Single-player: start immediately
+            obj.startChopping();
+          }
         }
         // Don't clear pendingTreeChop here - we need it to track which object is being worked on
       }
