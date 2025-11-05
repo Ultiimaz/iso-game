@@ -19,6 +19,7 @@ import { Colors } from './config/colors';
 import { Character } from './entities/Character';
 import { MousePicker } from './input/MousePicker';
 import { TileMap } from './world/TileMap';
+import { TileType } from './types';
 import { AStar } from './pathfinding/AStar';
 import { Inventory } from './systems/Inventory';
 import { SaveSystem } from './systems/SaveSystem';
@@ -26,7 +27,7 @@ import { CraftingSystem } from './systems/CraftingSystem';
 import { CraftingUI } from './ui/CraftingUI';
 import { TradingSystem } from './systems/TradingSystem';
 import { TradingUI } from './ui/TradingUI';
-import { FishingSystem } from './systems/FishingSystem';
+import { FishingSystem, FishingState } from './systems/FishingSystem';
 import { Village } from './world/Village';
 import { VillageGenerator } from './world/VillageGenerator';
 import { InteriorManager } from './world/InteriorManager';
@@ -354,7 +355,7 @@ export class Game {
       this.fishingSystem.update(deltaTime);
 
       // Auto reel-in when fish is caught
-      if (this.fishingSystem.getState() === 'caught') {
+      if (this.fishingSystem.getState() === FishingState.CAUGHT) {
         const fish = this.fishingSystem.reelIn();
         if (fish) {
           this.inventory.addItem(fish.fishType, 1);
@@ -448,7 +449,7 @@ export class Game {
     this.mousePicker.setTileTypeGetter((gridPos) => {
       if (!this.tileMap) return null;
       const tile = this.tileMap.getTileData(gridPos.x, gridPos.z);
-      return tile ? tile.type : null;
+      return tile ? tile.baseType : null;
     });
 
     // Update interactable objects and tile meshes if tile map exists
@@ -580,7 +581,7 @@ export class Game {
 
     // Check if clicked on water tile - start fishing instead
     const tileData = this.tileMap.getTileData(gridPos.x, gridPos.z);
-    if (tileData && tileData.type === 'water') {
+    if (tileData && tileData.baseType === TileType.WATER) {
       this.handleFishing(gridPos);
       return;
     }
@@ -806,7 +807,7 @@ export class Game {
 
     // Check if the tile is water
     const tile = this.tileMap.getTileData(gridPos.x, gridPos.z);
-    if (!tile || tile.type !== 'water') {
+    if (!tile || tile.baseType !== TileType.WATER) {
       console.log('⚠️ Can only fish in water!');
       return;
     }
