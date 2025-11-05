@@ -61,13 +61,6 @@ export class NetworkManager {
     });
 
     this.setupEventListeners();
-
-    // Send connect message
-    const connectMsg: ConnectMessage = {
-      playerName: this.playerName,
-      version: '1.0.0',
-    };
-    this.socket.emit(MessageType.CONNECT, connectMsg);
   }
 
   /**
@@ -92,9 +85,19 @@ export class NetworkManager {
     // Connection events
     this.socket.on('connect', () => {
       console.log('✅ Socket connected');
+
+      // Send connect message now that socket is connected
+      const connectMsg: ConnectMessage = {
+        playerName: this.playerName,
+        version: '1.0.0',
+      };
+      this.socket!.emit(MessageType.CONNECT, connectMsg);
+      console.log('📤 Sent connect message');
     });
 
+    console.log(`👂 Listening for event: ${MessageType.CONNECTED}`);
     this.socket.on(MessageType.CONNECTED, (data: ConnectedMessage) => {
+      console.log(`📥 Received CONNECTED message:`, data);
       console.log(`✅ Connected to server as ${data.playerName} (ID: ${data.playerId})`);
       this.connected = true;
       this.playerId = data.playerId;
@@ -120,6 +123,11 @@ export class NetworkManager {
           message: `Failed to connect: ${error.message}`,
         });
       }
+    });
+
+    // Debug: log all incoming events
+    this.socket.onAny((eventName, ...args) => {
+      console.log(`🔔 Received event: ${eventName}`, args);
     });
 
     // Chat messages

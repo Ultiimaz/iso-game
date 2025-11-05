@@ -37,6 +37,10 @@ import { Villager } from './entities/Villager';
 import { NetworkManager } from './network/NetworkManager';
 import { RemotePlayer } from './network/RemotePlayer';
 import { ConnectedMessage, PlayerJoinMessage, PlayerLeaveMessage, PlayerUpdateMessage } from './network/NetworkProtocol';
+import { HUDManager } from './ui/HUDManager';
+import { CropSystem, PlantedCrop } from './systems/CropSystem';
+import { CropObject } from './entities/CropObject';
+import { ItemType } from './systems/Inventory';
 
 /**
  * Main game orchestrator
@@ -67,6 +71,13 @@ export class Game {
   private villages: Village[] = [];
   private villagers: Villager[] = [];
 
+  // Farming system
+  private cropSystem: CropSystem;
+  private cropObjects: Map<string, CropObject> = new Map();
+
+  // HUD
+  private hudManager: HUDManager | null = null;
+
   // Multiplayer
   private networkManager: NetworkManager | null = null;
   private chatUI: ChatUI | null = null;
@@ -94,10 +105,12 @@ export class Game {
     this.canvas = canvas;
     this.clock = new Clock();
     this.inventory = new Inventory();
+    this.cropSystem = new CropSystem();
     this.craftingSystem = new CraftingSystem();
     this.craftingUI = new CraftingUI(this.craftingSystem, this.inventory);
     this.tradingSystem = new TradingSystem();
     this.tradingUI = new TradingUI(this.tradingSystem, this.inventory);
+    this.hudManager = new HUDManager(this.inventory);
     this.interiorManager = new InteriorManager();
 
     // Initialize renderer
@@ -255,6 +268,10 @@ export class Game {
     // Handle successful connection
     this.networkManager.onConnected((data: ConnectedMessage) => {
       console.log(`🌍 Connected to server! Received world state with ${data.players.length} other players`);
+      console.log(`🌍 World seed: ${data.worldState.seed}, Objects: ${data.worldState.objects.length}, Items: ${data.worldState.droppedItems.length}`);
+
+      // Apply server's world state
+      this.loadServerWorld(data.worldState);
 
       // Spawn existing players
       for (const playerData of data.players) {
@@ -339,8 +356,13 @@ export class Game {
    * Add a remote player to the game
    */
   private addRemotePlayer(playerId: string, playerName: string, x: number, z: number): void {
+    console.log(`➕ Adding remote player: ${playerName} (${playerId}) at (${x}, ${z})`);
+
     // Don't add if already exists
-    if (this.remotePlayers.has(playerId)) return;
+    if (this.remotePlayers.has(playerId)) {
+      console.log(`⚠️ Player ${playerId} already exists, skipping`);
+      return;
+    }
 
     // Create remote player
     const remotePlayer = new RemotePlayer(playerId, playerName, x, z);
@@ -358,6 +380,8 @@ export class Game {
 
     // Store reference
     this.remotePlayers.set(playerId, remotePlayer);
+
+    console.log(`✅ Remote player added successfully. Total remote players: ${this.remotePlayers.size}`);
 
     console.log(`✅ Added remote player: ${playerName} at (${x}, ${z})`);
   }
@@ -589,6 +613,9 @@ export class Game {
       }
     }
 
+    // Update crop growth
+    this.cropSystem.update(deltaTime);
+
     // Update multiplayer
     this.updateMultiplayer(deltaTime);
 
@@ -660,11 +687,69 @@ export class Game {
     this.tileMap = tileMap;
     this.pathfinder = new AStar(tileMap);
 
+    // Setup crop system callbacks
+    this.cropSystem.setOnCropGrowCallback((crop: PlantedCrop) => {
+      this.updateCropVisual(crop);
+    });
+
+    this.cropSystem.setOnCropMatureCallback((crop: PlantedCrop) => {
+      if (this.hudManager) {
+        this.hudManager.notifySuccess(`Your ${crop.cropType} is ready to harvest!`);
+      }
+    });
+
     // Update interactable objects and tile meshes for mouse picker
     if (this.mousePicker) {
       this.updateInteractableObjects();
       this.updateTileMeshes();
     }
+  }
+
+  /**
+   * Load world state from server
+   */
+  private loadServerWorld(worldState: any): void {
+    console.log('🌍 Loading server world...');
+    console.log(`🌍 Seed: ${worldState.seed}, Size: ${worldState.width}x${worldState.height}`);
+
+    // Clear existing world
+    if (this.tileMap) {
+      console.log('🗑️ Removing old world...');
+      this.scene.remove(this.tileMap.getGroup());
+      this.tileMap = null;
+    }
+
+    // Create new tile map with server's seed
+    console.log('🎲 Creating new TileMap with server seed...');
+    const tileMap = new TileMap(worldState.width, worldState.height, worldState.seed);
+    console.log('🌱 Generating procedural map...');
+    tileMap.generateProceduralMap();
+    console.log('➕ Adding to scene...');
+    this.scene.add(tileMap.getGroup());
+    this.setupTileMap(tileMap);
+
+    // Apply objects from server
+    console.log(`🌲 Applying ${worldState.objects.length} objects from server...`);
+    for (const obj of worldState.objects) {
+      tileMap.addObject(obj.x, obj.z, obj.type);
+    }
+
+    // Apply dropped items from server
+    console.log(`📦 Applying ${worldState.droppedItems.length} items from server...`);
+    for (const item of worldState.droppedItems) {
+      tileMap.dropItem(item.x, item.z, item.itemType);
+    }
+
+    // Reposition character if exists
+    if (this.character) {
+      const pos = this.character.getGridPosition();
+      const tileData = tileMap.getTileData(pos.x, pos.z);
+      if (tileData) {
+        this.character.setTileHeight(tileData.height);
+      }
+    }
+
+    console.log('✅ Server world loaded successfully!');
   }
 
   /**
@@ -828,7 +913,7 @@ export class Game {
   /**
    * Handle tile click event
    */
-  private onTileClick(gridPos: { x: number; z: number }): void {
+  private onTileClick(gridPos: { x: number; z: number }, isRightClick: boolean = false): void {
     if (!this.character || !this.pathfinder || !this.tileMap) {
       return;
     }
@@ -838,6 +923,43 @@ export class Game {
     if (tileData && tileData.baseType === TileType.WATER) {
       this.handleFishing(gridPos);
       return;
+    }
+
+    // Check for crop interaction
+    const crop = this.cropSystem.getCrop(gridPos);
+    if (crop) {
+      // Click on crop - harvest if mature
+      if (this.cropSystem.isMature(crop)) {
+        this.harvestCrop(gridPos.x, gridPos.z);
+      } else if (this.hudManager) {
+        this.hudManager.notifyInfo(`Crop is growing... Stage ${crop.currentStage + 1}`);
+      }
+      return;
+    }
+
+    // Farming interactions based on equipped item
+    if (this.hudManager) {
+      const equippedItem = this.hudManager.getHotbarUI().getSelectedItem();
+
+      if (equippedItem) {
+        const tile = this.tileMap.getTile(gridPos.x, gridPos.z);
+        if (!tile) return;
+
+        const tileType = tile.getType();
+
+        // Tilling with hoe - click grass/dirt with hoe equipped
+        const isHoe = [ItemType.WOODEN_HOE, ItemType.STONE_HOE, ItemType.IRON_HOE, ItemType.DIAMOND_HOE].includes(equippedItem);
+        if (isHoe && (tileType === TileType.GRASS || tileType === TileType.DIRT)) {
+          this.tillFarmland(gridPos.x, gridPos.z);
+          return;
+        }
+
+        // Planting seeds - click farmland with seeds equipped
+        if (CropSystem.isSeedItem(equippedItem) && (tileType === TileType.FARMLAND || tileType === TileType.FARMLAND_MOIST)) {
+          this.plantCrop(gridPos.x, gridPos.z, equippedItem);
+          return;
+        }
+      }
     }
 
     // Check if target tile is walkable
@@ -1137,6 +1259,13 @@ export class Game {
   }
 
   /**
+   * Get HUD manager (for UI access)
+   */
+  public getHUDManager(): HUDManager | null {
+    return this.hudManager;
+  }
+
+  /**
    * Save game state
    */
   public saveGame(): void {
@@ -1197,6 +1326,165 @@ export class Game {
   }
 
   /**
+   * Update crop visual when it grows
+   */
+  private updateCropVisual(crop: PlantedCrop): void {
+    const key = `${crop.position.x},${crop.position.z}`;
+    const cropObj = this.cropObjects.get(key);
+
+    if (cropObj) {
+      cropObj.updateStage(crop.currentStage);
+    }
+  }
+
+  /**
+   * Plant a crop at a tile position
+   */
+  public plantCrop(x: number, z: number, seedItem: ItemType): boolean {
+    if (!this.tileMap) return false;
+
+    // Check if tile is farmland
+    const tile = this.tileMap.getTile(x, z);
+    if (!tile || (tile.getType() !== TileType.FARMLAND && tile.getType() !== TileType.FARMLAND_MOIST)) {
+      if (this.hudManager) {
+        this.hudManager.notifyError('You can only plant crops on farmland!');
+      }
+      return false;
+    }
+
+    // Check if crop already exists
+    if (this.cropSystem.getCrop({ x, z })) {
+      if (this.hudManager) {
+        this.hudManager.notifyWarning('A crop is already planted here!');
+      }
+      return false;
+    }
+
+    // Plant the crop
+    const crop = this.cropSystem.plantCrop({ x, z }, seedItem);
+    if (!crop) return false;
+
+    // Create visual representation
+    const cropObj = new CropObject(crop);
+    const key = `${x},${z}`;
+    this.cropObjects.set(key, cropObj);
+    this.scene.add(cropObj.getMesh());
+
+    // Remove seed from inventory
+    this.inventory.removeItem(seedItem, 1);
+    // Update UI and notify player
+    if (this.hudManager) {
+      this.hudManager.refreshAll();
+      this.hudManager.notifySuccess(`Planted ${seedItem}!`);
+    }
+
+    console.log(`🌱 Planted ${crop.cropType} at (${x}, ${z})`);
+    return true;
+  }
+
+  /**
+   * Harvest a mature crop
+   */
+  public harvestCrop(x: number, z: number): boolean {
+    const crop = this.cropSystem.getCrop({ x, z });
+    if (!crop) return false;
+
+    if (!this.cropSystem.isMature(crop)) {
+      if (this.hudManager) {
+        this.hudManager.notifyWarning('This crop is not ready to harvest yet!');
+      }
+      return false;
+    }
+
+    // Get harvest result
+    const result = this.cropSystem.getHarvestResult(crop);
+
+    // Add items to inventory
+    for (const item of result.items) {
+      this.inventory.addItem(item, 1);
+    }
+    for (const seed of result.seeds) {
+      this.inventory.addItem(seed, 1);
+    }
+
+    // Remove crop
+    this.cropSystem.removeCrop({ x, z });
+
+    // Remove visual
+    const key = `${x},${z}`;
+    const cropObj = this.cropObjects.get(key);
+    if (cropObj) {
+      this.scene.remove(cropObj.getMesh());
+      cropObj.dispose();
+      this.cropObjects.delete(key);
+    }
+
+    if (this.hudManager) {
+      this.hudManager.refreshAll();
+      this.hudManager.notifySuccess(`Harvested ${crop.cropType}! Got ${result.items.length} items and ${result.seeds.length} seeds.`);
+    }
+
+    console.log(`🌾 Harvested ${crop.cropType} at (${x}, ${z})`);
+    return true;
+  }
+
+  /**
+   * Till grass into farmland
+   */
+  public tillFarmland(x: number, z: number): boolean {
+    if (!this.tileMap) return false;
+
+    const tile = this.tileMap.getTile(x, z);
+    if (!tile) return false;
+
+    const tileType = tile.getType();
+
+    // Can only till grass or dirt
+    if (tileType !== TileType.GRASS && tileType !== TileType.DIRT) {
+      if (this.hudManager) {
+        this.hudManager.notifyError('You can only till grass or dirt!');
+      }
+      return false;
+    }
+
+    // Check if near water for moist farmland
+    const nearWater = this.isNearWater(x, z);
+    const newType = nearWater ? TileType.FARMLAND_MOIST : TileType.FARMLAND;
+
+    // Change tile type
+    this.tileMap.changeTileType(x, z, newType);
+
+    if (this.hudManager) {
+      this.hudManager.notifySuccess(`Tilled farmland${nearWater ? ' (moist)' : ''}!`);
+    }
+
+    console.log(`🚜 Tilled farmland at (${x}, ${z})${nearWater ? ' - near water!' : ''}`);
+    return true;
+  }
+
+  /**
+   * Check if a position is near water
+   */
+  private isNearWater(x: number, z: number): boolean {
+    if (!this.tileMap) return false;
+
+    // Check adjacent tiles
+    const offsets = [
+      [-1, 0], [1, 0], [0, -1], [0, 1],
+      [-1, -1], [-1, 1], [1, -1], [1, 1]
+    ];
+
+    for (const [dx, dz] of offsets) {
+      const tile = this.tileMap.getTile(x + dx, z + dz);
+      if (tile && tile.getType() === TileType.WATER) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  /**
    * Cleanup resources
    */
   public dispose(): void {
@@ -1216,5 +1504,9 @@ export class Game {
     if (this.mousePicker) {
       this.mousePicker.dispose();
     }
+
+    // Dispose crops
+    this.cropObjects.forEach(crop => crop.dispose());
+    this.cropObjects.clear();
   }
 }

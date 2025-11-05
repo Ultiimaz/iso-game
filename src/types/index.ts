@@ -18,6 +18,8 @@ export enum TileType {
   OAK_PLANKS = 'oak_planks',
   PODZOL = 'podzol',
   CLAY = 'clay',
+  FARMLAND = 'farmland',
+  FARMLAND_MOIST = 'farmland_moist',
 }
 
 /**

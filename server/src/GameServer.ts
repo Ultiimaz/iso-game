@@ -57,6 +57,7 @@ export class GameServer {
 
       // Handle connect message
       socket.on(MessageType.CONNECT, (data: ConnectMessage) => {
+        console.log(`📥 Received connect message from ${socket.id}:`, data);
         this.handlePlayerConnect(socket, data);
       });
 
@@ -105,9 +106,29 @@ export class GameServer {
     const playerId = socket.id;
     const playerName = data.playerName || 'Player';
 
-    // Find spawn position (near center of map)
-    const spawnX = Math.floor(Math.random() * 10) - 5; // -5 to 5
-    const spawnZ = Math.floor(Math.random() * 10) - 5;
+    // Find spawn position
+    let spawnX: number;
+    let spawnZ: number;
+
+    if (this.players.size > 0) {
+      // Spawn near a random existing player
+      const existingPlayers = Array.from(this.players.values());
+      const randomPlayer = existingPlayers[Math.floor(Math.random() * existingPlayers.length)];
+
+      // Spawn within 3-8 tiles of the random player
+      const distance = 3 + Math.floor(Math.random() * 6); // 3 to 8
+      const angle = Math.random() * Math.PI * 2; // Random direction
+      spawnX = Math.round(randomPlayer.x + Math.cos(angle) * distance);
+      spawnZ = Math.round(randomPlayer.z + Math.sin(angle) * distance);
+
+      console.log(`📍 Spawning ${playerName} near ${randomPlayer.playerName} at (${spawnX}, ${spawnZ})`);
+    } else {
+      // First player: spawn near center of map
+      spawnX = Math.floor(Math.random() * 10) - 5; // -5 to 5
+      spawnZ = Math.floor(Math.random() * 10) - 5;
+
+      console.log(`📍 Spawning first player ${playerName} at center (${spawnX}, ${spawnZ})`);
+    }
 
     // Add player
     const player: ConnectedPlayer = {
@@ -129,7 +150,9 @@ export class GameServer {
       worldState: this.gameState.serialize(),
       players: this.getOtherPlayers(playerId),
     };
+    console.log(`📤 Sending CONNECTED message to ${playerId}`);
     socket.emit(MessageType.CONNECTED, connectedMsg);
+    console.log(`✅ CONNECTED message sent`);
 
     // Broadcast to other players that new player joined
     const joinMsg: PlayerJoinMessage = {
@@ -141,7 +164,9 @@ export class GameServer {
         animation: 'idle',
       },
     };
+    console.log(`📢 Broadcasting PLAYER_JOIN to other players`);
     socket.broadcast.emit(MessageType.PLAYER_JOIN, joinMsg);
+    console.log(`✅ PLAYER_JOIN broadcast sent`);
   }
 
   /**

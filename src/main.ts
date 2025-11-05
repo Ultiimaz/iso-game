@@ -37,7 +37,16 @@ async function init() {
       'snow',
       'oak_planks',
       'podzol_top',
-      'clay'
+      'clay',
+      // Farmland
+      'farmland',
+      'farmland_moist',
+      // Crop growth stages
+      'wheat_stage0', 'wheat_stage1', 'wheat_stage2', 'wheat_stage3',
+      'wheat_stage4', 'wheat_stage5', 'wheat_stage6', 'wheat_stage7',
+      'carrots_stage0', 'carrots_stage1', 'carrots_stage2', 'carrots_stage3',
+      'potatoes_stage0', 'potatoes_stage1', 'potatoes_stage2', 'potatoes_stage3',
+      'beetroots_stage0', 'beetroots_stage1', 'beetroots_stage2', 'beetroots_stage3'
     ]);
 
     console.log(`✅ Resource pack loaded! ${resourceLoader.cacheSize} textures cached`);
@@ -95,12 +104,31 @@ async function init() {
   inventory.addItem(ItemType.STONE, 10);
   inventory.addItem(ItemType.FOOD, 5);
   inventory.addItem(ItemType.GRASS, 15);
+  // Farming items
+  inventory.addItem(ItemType.WOODEN_HOE, 1);
+  inventory.addItem(ItemType.WHEAT_SEEDS, 10);
+  inventory.addItem(ItemType.CARROT, 5);
+  inventory.addItem(ItemType.POTATO, 5);
+  inventory.addItem(ItemType.BEETROOT_SEEDS, 5);
+
+  // Refresh HUD to show items in hotbar
+  const hudManager = game.getHUDManager();
+  if (hudManager) {
+    hudManager.getHotbarUI().autoPopulateFromInventory();
+    hudManager.refreshAll();
+  }
 
   console.log('🎒 Starting inventory:');
   console.log('  - 20x Wood');
   console.log('  - 10x Stone');
   console.log('  - 5x Food');
   console.log('  - 15x Grass');
+  console.log('  🌾 FARMING ITEMS:');
+  console.log('  - 1x Wooden Hoe');
+  console.log('  - 10x Wheat Seeds');
+  console.log('  - 5x Carrot');
+  console.log('  - 5x Potato');
+  console.log('  - 5x Beetroot Seeds');
 
   // Setup mouse picker for click-to-move (AFTER villages so villagers are included)
   game.setupMousePicker();
@@ -132,7 +160,12 @@ async function init() {
   console.log('  ⚒️  Press C to open crafting menu');
   console.log('  🏘️  Click doors to enter buildings');
   console.log('  👤 Click villagers to trade');
-  console.log('  🎒 Press I to view inventory');
+  console.log('  🎒 Press I to open inventory (visual grid!)');
+  console.log('  🔢 Press 1-6 to select hotbar slot');
+  console.log('  🌾 FARMING:');
+  console.log('    • Equip hoe in hotbar + click grass/dirt → Till farmland');
+  console.log('    • Equip seeds in hotbar + click farmland → Plant crops');
+  console.log('    • Click mature crops → Harvest!');
   console.log('  🔄 Press R to regenerate world (new seed)');
   console.log('  ❌ Press ESC to close menus or exit buildings');
   console.log('');

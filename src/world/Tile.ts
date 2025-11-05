@@ -79,13 +79,15 @@ export class Tile {
       console.warn(`⚠️ No texture found for ${this.baseType} (${textureName}) at spawn`);
     }
 
-    // Debug water tiles specifically
-    if (isWater && this.x === 0 && this.z === 0) {
-      console.log(`💧 Water tile: texture=${texture ? 'loaded' : 'missing'}, textureName=${textureName}, fallbackColor=${this.getTileColor().toString(16)}`);
-    }
-
     // For water, use blue color even with texture
-    const materialColor = isWater ? Colors.water.bright : (texture ? 0xffffff : this.getTileColor());
+    // IMPORTANT: Force the color to be the correct blue for water
+    const waterColor = 0x7dd3fc; // Light blue color for water
+    const materialColor = isWater ? waterColor : (texture ? 0xffffff : this.getTileColor());
+
+    // Debug ALL water tiles to find the black water issue
+    if (isWater) {
+      console.log(`💧 Water tile at (${this.x}, ${this.z}): materialColor=0x${materialColor.toString(16)}`);
+    }
 
     // Use MeshToonMaterial for cel-shading effect
     const material = new MeshToonMaterial({
@@ -95,8 +97,7 @@ export class Tile {
       transparent: false, // Make water fully opaque to eliminate any shine-through
       opacity: 1.0,
       depthWrite: !isWater, // Disable depth write for water to prevent z-fighting
-      side: isWater ? DoubleSide : undefined, // Render water on both sides to prevent seeing through
-      vertexColors: true, // Enable vertex color blending for smooth terrain transitions
+      ...(isWater && { side: DoubleSide }), // Render water on both sides to prevent seeing through
     });
 
     const mesh = new Mesh(geometry, material);
@@ -146,6 +147,9 @@ export class Tile {
         return 0x57452f; // Dark earthy brown
       case TileType.CLAY:
         return 0xa0a7b2; // Light grey-blue
+      case TileType.FARMLAND:
+      case TileType.FARMLAND_MOIST:
+        return 0x5a3a1a; // Dark brown farmland
       default:
         return Colors.grass.vibrant;
     }
@@ -184,6 +188,10 @@ export class Tile {
         return 'podzol_top';
       case TileType.CLAY:
         return 'clay';
+      case TileType.FARMLAND:
+        return 'farmland';
+      case TileType.FARMLAND_MOIST:
+        return 'farmland_moist';
       default:
         return 'grass_block_top';
     }

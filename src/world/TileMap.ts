@@ -113,6 +113,32 @@ export class TileMap {
   }
 
   /**
+   * Change the type of an existing tile
+   */
+  public changeTileType(x: number, z: number, newType: TileType): boolean {
+    const key = this.getTileKey(x, z);
+    const oldTile = this.tiles.get(key);
+    const oldTileData = this.tileData.get(key);
+
+    if (!oldTile || !oldTileData) {
+      return false;
+    }
+
+    // Remove old tile
+    this.group.remove(oldTile.getMesh());
+    oldTile.dispose();
+
+    // Create new tile with same position and height
+    const newTile = this.addTile(x, z, newType, oldTileData.height);
+
+    // Update tile data
+    oldTileData.baseType = newType;
+
+    console.log(`🔄 Changed tile at (${x}, ${z}) to ${newType}`);
+    return true;
+  }
+
+  /**
    * Check if position is within map bounds
    */
   public isInBounds(x: number, z: number): boolean {
@@ -221,6 +247,16 @@ export class TileMap {
     }
 
     console.log(`✨ Generated world with ${this.objects.size} objects`);
+
+    // Log biome distribution
+    const biomeStats = this.worldGenerator.analyzeBiomeDistribution(this.width, this.height);
+    console.log('🌍 Biome Distribution:');
+    const sortedBiomes = Array.from(biomeStats.entries()).sort((a, b) => b[1] - a[1]);
+    const totalTiles = this.width * this.height;
+    sortedBiomes.forEach(([biome, count]) => {
+      const percentage = ((count / totalTiles) * 100).toFixed(1);
+      console.log(`  ${biome}: ${count} tiles (${percentage}%)`);
+    });
 
     // Apply vertex color blending for smooth terrain transitions
     this.applyTileBlending();

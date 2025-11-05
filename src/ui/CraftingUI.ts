@@ -1,5 +1,6 @@
 import { CraftingSystem, CraftingRecipe } from '../systems/CraftingSystem';
 import { Inventory, ItemType } from '../systems/Inventory';
+import { IconManager } from './IconManager';
 
 /**
  * UI overlay for the crafting system
@@ -203,25 +204,78 @@ export class CraftingUI {
       };
     }
 
-    // Left side: output info
+    // Left side: output info with icon
     const leftSide = document.createElement('div');
-    leftSide.style.cssText = 'flex: 1;';
+    leftSide.style.cssText = 'flex: 1; display: flex; gap: 12px; align-items: flex-start;';
 
-    const output = document.createElement('div');
-    output.innerHTML = `
-      <div style="color: #f4e4c1; font-weight: bold; font-size: 16px; margin-bottom: 4px;">
-        ${this.getItemName(recipe.output)} ${recipe.outputQuantity > 1 ? `x${recipe.outputQuantity}` : ''}
-      </div>
-      <div style="color: #ccc; font-size: 12px; margin-bottom: 8px;">
-        ${this.getItemDescription(recipe.output)}
-      </div>
-      <div style="color: #aaa; font-size: 12px;">
-        ${this.getIngredientsText(recipe)}
-      </div>
-      ${recipe.requiresWorkbench ? '<div style="color: #ff9; font-size: 11px; margin-top: 4px;">⚒️ Requires Workbench</div>' : ''}
-    `;
-    leftSide.appendChild(output);
+    // Output icon
+    const outputIconContainer = document.createElement('div');
+    outputIconContainer.style.cssText = 'flex-shrink: 0;';
+    const outputIcon = IconManager.createIconWithQuantity(recipe.output, recipe.outputQuantity, 48);
+    outputIconContainer.appendChild(outputIcon);
+    leftSide.appendChild(outputIconContainer);
 
+    // Output info
+    const outputInfo = document.createElement('div');
+    outputInfo.style.cssText = 'flex: 1;';
+
+    // Output name
+    const outputName = document.createElement('div');
+    outputName.textContent = `${this.getItemName(recipe.output)} ${recipe.outputQuantity > 1 ? `x${recipe.outputQuantity}` : ''}`;
+    outputName.style.cssText = 'color: #f4e4c1; font-weight: bold; font-size: 16px; margin-bottom: 4px;';
+    outputInfo.appendChild(outputName);
+
+    // Output description
+    const outputDesc = document.createElement('div');
+    outputDesc.textContent = this.getItemDescription(recipe.output);
+    outputDesc.style.cssText = 'color: #ccc; font-size: 12px; margin-bottom: 8px;';
+    outputInfo.appendChild(outputDesc);
+
+    // Ingredients with icons
+    const ingredientsContainer = document.createElement('div');
+    ingredientsContainer.style.cssText = 'display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 4px;';
+
+    recipe.inputs.forEach((ingredient) => {
+      const hasEnough = this.inventory.hasItem(ingredient.type, ingredient.quantity);
+      const current = this.inventory.getQuantity(ingredient.type);
+
+      const ingredientDiv = document.createElement('div');
+      ingredientDiv.style.cssText = `
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding: 4px 8px;
+        background: rgba(0, 0, 0, 0.3);
+        border-radius: 4px;
+        border: 1px solid ${hasEnough ? '#4a7c4a' : '#8b1914'};
+      `;
+
+      const ingredientIcon = IconManager.createIcon(ingredient.type, 20);
+      ingredientDiv.appendChild(ingredientIcon);
+
+      const ingredientText = document.createElement('span');
+      ingredientText.textContent = `${current}/${ingredient.quantity}`;
+      ingredientText.style.cssText = `
+        color: ${hasEnough ? '#7cfc00' : '#ff6b6b'};
+        font-size: 12px;
+        font-weight: bold;
+      `;
+      ingredientDiv.appendChild(ingredientText);
+
+      ingredientsContainer.appendChild(ingredientDiv);
+    });
+
+    outputInfo.appendChild(ingredientsContainer);
+
+    // Workbench requirement
+    if (recipe.requiresWorkbench) {
+      const workbenchReq = document.createElement('div');
+      workbenchReq.textContent = '⚒️ Requires Workbench';
+      workbenchReq.style.cssText = 'color: #ff9; font-size: 11px; margin-top: 4px;';
+      outputInfo.appendChild(workbenchReq);
+    }
+
+    leftSide.appendChild(outputInfo);
     card.appendChild(leftSide);
 
     // Right side: craft button or requirement warning

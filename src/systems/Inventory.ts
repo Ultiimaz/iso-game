@@ -11,11 +11,19 @@ export enum ItemType {
   GOLD = 'gold',
   FOOD = 'food',
 
-  // Tools
+  // Tools - Axes
   WOODEN_AXE = 'wooden_axe',
   STONE_AXE = 'stone_axe',
+
+  // Tools - Pickaxes
   WOODEN_PICKAXE = 'wooden_pickaxe',
   STONE_PICKAXE = 'stone_pickaxe',
+
+  // Tools - Hoes
+  WOODEN_HOE = 'wooden_hoe',
+  STONE_HOE = 'stone_hoe',
+  IRON_HOE = 'iron_hoe',
+  DIAMOND_HOE = 'diamond_hoe',
 
   // Building materials
   PLANK = 'plank',
@@ -27,15 +35,37 @@ export enum ItemType {
   TABLE = 'table',
   BED = 'bed',
 
-  // Food
+  // Seeds
+  WHEAT_SEEDS = 'wheat_seeds',
+  CARROT = 'carrot', // Carrot itself acts as seed in Minecraft
+  POTATO = 'potato', // Potato itself acts as seed in Minecraft
+  BEETROOT_SEEDS = 'beetroot_seeds',
+  PUMPKIN_SEEDS = 'pumpkin_seeds',
+  MELON_SEEDS = 'melon_seeds',
+
+  // Crops (harvested)
+  WHEAT = 'wheat',
+  BEETROOT = 'beetroot',
+  PUMPKIN = 'pumpkin',
+  MELON = 'melon',
+  MELON_SLICE = 'melon_slice',
+  SWEET_BERRIES = 'sweet_berries',
+
+  // Food - Basic
   COOKED_MEAT = 'cooked_meat',
   BREAD = 'bread',
+  BAKED_POTATO = 'baked_potato',
+  BEETROOT_SOUP = 'beetroot_soup',
+  PUMPKIN_PIE = 'pumpkin_pie',
 
   // Fish
   RAW_FISH = 'raw_fish',
   COOKED_FISH = 'cooked_fish',
   TROPICAL_FISH = 'tropical_fish',
   GOLDEN_FISH = 'golden_fish',
+
+  // Utility
+  BONE_MEAL = 'bone_meal',
 }
 
 export interface InventoryItem {
@@ -194,7 +224,7 @@ export class Inventory {
           maxStack: 16,
         };
 
-      // Tools
+      // Tools - Axes
       case ItemType.WOODEN_AXE:
         return {
           name: 'Wooden Axe',
@@ -207,6 +237,8 @@ export class Inventory {
           description: 'Chop trees much faster',
           maxStack: 1,
         };
+
+      // Tools - Pickaxes
       case ItemType.WOODEN_PICKAXE:
         return {
           name: 'Wooden Pickaxe',
@@ -217,6 +249,32 @@ export class Inventory {
         return {
           name: 'Stone Pickaxe',
           description: 'Mine rocks much faster',
+          maxStack: 1,
+        };
+
+      // Tools - Hoes
+      case ItemType.WOODEN_HOE:
+        return {
+          name: 'Wooden Hoe',
+          description: 'Till soil to plant crops',
+          maxStack: 1,
+        };
+      case ItemType.STONE_HOE:
+        return {
+          name: 'Stone Hoe',
+          description: 'Durable hoe for farming',
+          maxStack: 1,
+        };
+      case ItemType.IRON_HOE:
+        return {
+          name: 'Iron Hoe',
+          description: 'Strong iron hoe',
+          maxStack: 1,
+        };
+      case ItemType.DIAMOND_HOE:
+        return {
+          name: 'Diamond Hoe',
+          description: 'The finest farming tool',
           maxStack: 1,
         };
 
@@ -260,7 +318,83 @@ export class Inventory {
           maxStack: 1,
         };
 
-      // Food
+      // Seeds
+      case ItemType.WHEAT_SEEDS:
+        return {
+          name: 'Wheat Seeds',
+          description: 'Plant to grow wheat',
+          maxStack: 64,
+        };
+      case ItemType.CARROT:
+        return {
+          name: 'Carrot',
+          description: 'Edible vegetable and seed',
+          maxStack: 64,
+        };
+      case ItemType.POTATO:
+        return {
+          name: 'Potato',
+          description: 'Edible vegetable and seed',
+          maxStack: 64,
+        };
+      case ItemType.BEETROOT_SEEDS:
+        return {
+          name: 'Beetroot Seeds',
+          description: 'Plant to grow beetroot',
+          maxStack: 64,
+        };
+      case ItemType.PUMPKIN_SEEDS:
+        return {
+          name: 'Pumpkin Seeds',
+          description: 'Plant to grow pumpkins',
+          maxStack: 64,
+        };
+      case ItemType.MELON_SEEDS:
+        return {
+          name: 'Melon Seeds',
+          description: 'Plant to grow melons',
+          maxStack: 64,
+        };
+
+      // Crops
+      case ItemType.WHEAT:
+        return {
+          name: 'Wheat',
+          description: 'Used to make bread',
+          maxStack: 64,
+        };
+      case ItemType.BEETROOT:
+        return {
+          name: 'Beetroot',
+          description: 'Red root vegetable',
+          maxStack: 64,
+        };
+      case ItemType.PUMPKIN:
+        return {
+          name: 'Pumpkin',
+          description: 'Large orange gourd',
+          maxStack: 16,
+        };
+      case ItemType.MELON:
+        return {
+          name: 'Melon',
+          description: 'Whole melon block',
+          maxStack: 16,
+        };
+      case ItemType.MELON_SLICE:
+        return {
+          name: 'Melon Slice',
+          description: 'Refreshing fruit',
+          maxStack: 64,
+        };
+      case ItemType.SWEET_BERRIES:
+        return {
+          name: 'Sweet Berries',
+          description: 'Sweet and nutritious',
+          maxStack: 64,
+        };
+
+      // Food - Basic
       case ItemType.COOKED_MEAT:
         return {
           name: 'Cooked Meat',
@@ -271,6 +405,24 @@ export class Inventory {
         return {
           name: 'Bread',
           description: 'Fresh baked bread',
+          maxStack: 16,
+        };
+      case ItemType.BAKED_POTATO:
+        return {
+          name: 'Baked Potato',
+          description: 'Warm and filling',
+          maxStack: 64,
+        };
+      case ItemType.BEETROOT_SOUP:
+        return {
+          name: 'Beetroot Soup',
+          description: 'Hearty vegetable soup',
+          maxStack: 1,
+        };
+      case ItemType.PUMPKIN_PIE:
+        return {
+          name: 'Pumpkin Pie',
+          description: 'Delicious dessert',
           maxStack: 16,
         };
 
@@ -298,6 +450,14 @@ export class Inventory {
           name: 'Golden Fish',
           description: 'Rare and valuable golden fish!',
           maxStack: 16,
+        };
+
+      // Utility
+      case ItemType.BONE_MEAL:
+        return {
+          name: 'Bone Meal',
+          description: 'Speeds up crop growth',
+          maxStack: 64,
         };
 
       default:

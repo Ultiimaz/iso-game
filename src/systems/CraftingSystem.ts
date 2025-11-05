@@ -84,6 +84,55 @@ export class CraftingSystem {
       category: 'tools',
     });
 
+    // Hoes
+    this.addRecipe({
+      id: 'wooden_hoe',
+      output: ItemType.WOODEN_HOE,
+      outputQuantity: 1,
+      inputs: [
+        { type: ItemType.WOOD, quantity: 2 },
+        { type: ItemType.PLANK, quantity: 2 },
+      ],
+      requiresWorkbench: true,
+      category: 'tools',
+    });
+
+    this.addRecipe({
+      id: 'stone_hoe',
+      output: ItemType.STONE_HOE,
+      outputQuantity: 1,
+      inputs: [
+        { type: ItemType.STONE, quantity: 2 },
+        { type: ItemType.PLANK, quantity: 2 },
+      ],
+      requiresWorkbench: true,
+      category: 'tools',
+    });
+
+    this.addRecipe({
+      id: 'iron_hoe',
+      output: ItemType.IRON_HOE,
+      outputQuantity: 1,
+      inputs: [
+        { type: ItemType.GOLD, quantity: 2 }, // Using GOLD as iron proxy
+        { type: ItemType.PLANK, quantity: 2 },
+      ],
+      requiresWorkbench: true,
+      category: 'tools',
+    });
+
+    this.addRecipe({
+      id: 'diamond_hoe',
+      output: ItemType.DIAMOND_HOE,
+      outputQuantity: 1,
+      inputs: [
+        { type: ItemType.GOLD, quantity: 5 }, // Using GOLD as diamond proxy
+        { type: ItemType.PLANK, quantity: 2 },
+      ],
+      requiresWorkbench: true,
+      category: 'tools',
+    });
+
     // Building materials
     this.addRecipe({
       id: 'plank',
@@ -160,11 +209,38 @@ export class CraftingSystem {
       id: 'bread',
       output: ItemType.BREAD,
       outputQuantity: 1,
+      inputs: [{ type: ItemType.WHEAT, quantity: 3 }],
+      requiresWorkbench: false,
+      category: 'food',
+    });
+
+    this.addRecipe({
+      id: 'baked_potato',
+      output: ItemType.BAKED_POTATO,
+      outputQuantity: 1,
+      inputs: [{ type: ItemType.POTATO, quantity: 1 }],
+      requiresWorkbench: false,
+      category: 'food',
+    });
+
+    this.addRecipe({
+      id: 'beetroot_soup',
+      output: ItemType.BEETROOT_SOUP,
+      outputQuantity: 1,
+      inputs: [{ type: ItemType.BEETROOT, quantity: 6 }],
+      requiresWorkbench: false,
+      category: 'food',
+    });
+
+    this.addRecipe({
+      id: 'pumpkin_pie',
+      output: ItemType.PUMPKIN_PIE,
+      outputQuantity: 1,
       inputs: [
-        { type: ItemType.GRASS, quantity: 5 },
-        { type: ItemType.WATER, quantity: 1 },
+        { type: ItemType.PUMPKIN, quantity: 1 },
+        { type: ItemType.WHEAT, quantity: 1 },
       ],
-      requiresWorkbench: true,
+      requiresWorkbench: false,
       category: 'food',
     });
   }

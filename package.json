@@ -17,6 +17,8 @@
     "vite": "^5.0.11"
   },
   "dependencies": {
+    "alea": "^1.0.1",
+    "simplex-noise": "^4.0.3",
     "socket.io-client": "^4.8.1",
     "three": "^0.160.0"
   }

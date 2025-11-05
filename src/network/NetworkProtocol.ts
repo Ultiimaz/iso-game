@@ -8,9 +8,9 @@
 
 export enum MessageType {
   // Connection
-  CONNECT = 'connect',
-  CONNECTED = 'connected',
-  DISCONNECT = 'disconnect',
+  CONNECT = 'game:connect',
+  CONNECTED = 'game:connected',
+  DISCONNECT = 'game:disconnect',
 
   // Chat
   CHAT_MESSAGE = 'chat_message',
