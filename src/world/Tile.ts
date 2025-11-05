@@ -10,6 +10,7 @@ import { TileType, DetailType } from '../types';
 import { Colors } from '../config/colors';
 import { createMediumToonGradient } from '../rendering/ToonShading';
 import { resourceLoader } from '../resources/ResourceLoader';
+import { TileBlending } from './TileBlending';
 
 /**
  * Single tile in the game world
@@ -95,6 +96,7 @@ export class Tile {
       opacity: 1.0,
       depthWrite: !isWater, // Disable depth write for water to prevent z-fighting
       side: isWater ? DoubleSide : undefined, // Render water on both sides to prevent seeing through
+      vertexColors: true, // Enable vertex color blending for smooth terrain transitions
     });
 
     const mesh = new Mesh(geometry, material);
@@ -278,6 +280,28 @@ export class Tile {
   }
 
   /**
+   * Apply vertex color blending based on neighboring tiles
+   */
+  public applyBlending(neighbors: {
+    n?: TileType;  // North
+    s?: TileType;  // South
+    e?: TileType;  // East
+    w?: TileType;  // West
+    ne?: TileType; // North-East
+    nw?: TileType; // North-West
+    se?: TileType; // South-East
+    sw?: TileType; // South-West
+  }): void {
+    // Don't blend water tiles (keep sharp coastlines)
+    if (this.baseType === TileType.WATER) {
+      return;
+    }
+
+    // Apply blending to the tile's geometry
+    TileBlending.applyBlending(this.mesh.geometry, this.baseType, neighbors);
+  }
+
+  /**
    * Cleanup resources
    */
   public dispose(): void {
@@ -288,3 +312,4 @@ export class Tile {
     material.dispose();
   }
 }
+

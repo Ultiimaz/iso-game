@@ -222,6 +222,9 @@ export class TileMap {
 
     console.log(`✨ Generated world with ${this.objects.size} objects`);
 
+    // Apply vertex color blending for smooth terrain transitions
+    this.applyTileBlending();
+
     // Generate tile transition decorations (disabled to prevent water edge artifacts)
     // this.generateTileTransitions();
   }
@@ -284,6 +287,40 @@ export class TileMap {
     }
 
     console.log(`🎨 Added ${transitionCount} tile transition decorations`);
+  }
+
+  /**
+   * Apply vertex color blending to all tiles for smooth terrain transitions
+   */
+  private applyTileBlending(): void {
+    const halfWidth = Math.floor(this.width / 2);
+    const halfHeight = Math.floor(this.height / 2);
+    let blendedCount = 0;
+
+    for (let x = -halfWidth; x < halfWidth; x++) {
+      for (let z = -halfHeight; z < halfHeight; z++) {
+        const tile = this.getTile(x, z);
+        if (!tile) continue;
+
+        // Get all 8 neighbors
+        const neighbors = {
+          n: this.getTile(x, z - 1)?.getType(),      // North (negative Z)
+          s: this.getTile(x, z + 1)?.getType(),      // South (positive Z)
+          e: this.getTile(x + 1, z)?.getType(),      // East (positive X)
+          w: this.getTile(x - 1, z)?.getType(),      // West (negative X)
+          ne: this.getTile(x + 1, z - 1)?.getType(), // North-East
+          nw: this.getTile(x - 1, z - 1)?.getType(), // North-West
+          se: this.getTile(x + 1, z + 1)?.getType(), // South-East
+          sw: this.getTile(x - 1, z + 1)?.getType(), // South-West
+        };
+
+        // Apply blending
+        tile.applyBlending(neighbors);
+        blendedCount++;
+      }
+    }
+
+    console.log(`🎨 Applied vertex blending to ${blendedCount} tiles`);
   }
 
   /**
