@@ -29,10 +29,12 @@ import { TradingUI } from './ui/TradingUI';
 import { FishingSystem, FishingState } from './systems/FishingSystem';
 import { DayNightCycle } from './systems/DayNightCycle';
 import { TimeDisplay } from './ui/TimeDisplay';
+import { ChatUI } from './ui/ChatUI';
 import { Village } from './world/Village';
 import { VillageGenerator } from './world/VillageGenerator';
 import { InteriorManager } from './world/InteriorManager';
 import { Villager } from './entities/Villager';
+import { NetworkManager } from './network/NetworkManager';
 
 /**
  * Main game orchestrator
@@ -62,6 +64,10 @@ export class Game {
   private timeDisplay: TimeDisplay | null = null;
   private villages: Village[] = [];
   private villagers: Villager[] = [];
+
+  // Multiplayer
+  private networkManager: NetworkManager | null = null;
+  private chatUI: ChatUI | null = null;
 
   // Lighting references for day/night cycle
   private sunLight: DirectionalLight | null = null;
@@ -119,6 +125,9 @@ export class Game {
 
     // Setup event listeners
     this.setupEventListeners();
+
+    // Initialize multiplayer (chat UI)
+    this.initializeMultiplayer();
 
     // Hide loading screen
     this.hideLoading();
@@ -217,12 +226,38 @@ export class Game {
   }
 
   /**
+   * Initialize multiplayer system (NetworkManager and ChatUI)
+   */
+  private initializeMultiplayer(): void {
+    // Create network manager
+    this.networkManager = new NetworkManager('Player'); // TODO: Get player name from settings
+
+    // Create chat UI
+    this.chatUI = new ChatUI(this.networkManager);
+
+    console.log('💬 Chat system initialized. Press T to open chat.');
+  }
+
+  /**
    * Handle keyboard input
    */
   private onKeyDown(event: KeyboardEvent): void {
+    // T - Toggle chat (only if not already typing in chat)
+    if ((event.key === 't' || event.key === 'T') && this.chatUI) {
+      // Don't toggle if already typing in chat input
+      if (this.chatUI.isOpen()) {
+        return; // Let chat handle its own input
+      }
+      this.chatUI.show();
+      event.preventDefault();
+      return;
+    }
+
     // ESC - Close any open UI or exit interior
     if (event.key === 'Escape') {
-      if (this.craftingUI.getIsVisible()) {
+      if (this.chatUI && this.chatUI.isOpen()) {
+        this.chatUI.hide();
+      } else if (this.craftingUI.getIsVisible()) {
         this.craftingUI.hide();
       } else if (this.tradingUI.getIsVisible()) {
         this.tradingUI.hide();
