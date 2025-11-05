@@ -3,6 +3,8 @@ import {
   WebGLRenderer,
   AmbientLight,
   DirectionalLight,
+  HemisphereLight,
+  Fog,
   Vector3,
   GridHelper,
   Clock,
@@ -10,6 +12,7 @@ import {
   MeshBasicMaterial,
   Mesh,
   FrontSide,
+  PCFSoftShadowMap,
 } from 'three';
 import { IsometricCamera } from './rendering/IsometricCamera';
 import { Colors } from './config/colors';
@@ -23,6 +26,7 @@ import { CraftingSystem } from './systems/CraftingSystem';
 import { CraftingUI } from './ui/CraftingUI';
 import { TradingSystem } from './systems/TradingSystem';
 import { TradingUI } from './ui/TradingUI';
+import { FishingSystem } from './systems/FishingSystem';
 import { Village } from './world/Village';
 import { VillageGenerator } from './world/VillageGenerator';
 import { InteriorManager } from './world/InteriorManager';
@@ -51,6 +55,7 @@ export class Game {
   private tradingSystem: TradingSystem;
   private tradingUI: TradingUI;
   private interiorManager: InteriorManager;
+  private fishingSystem: FishingSystem | null = null;
   private villages: Village[] = [];
   private villagers: Villager[] = [];
 
@@ -82,10 +87,17 @@ export class Game {
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = PCFSoftShadowMap; // Soft shadows for better aesthetics
 
     // Initialize scene
     this.scene = new Scene();
     this.scene.background = null; // Transparent for gradient background
+
+    // Add atmospheric fog for depth and ambiance
+    this.scene.fog = new Fog(0x87ceeb, 50, 150); // Sky blue fog, starts at 50 units, fully obscured at 150
+
+    // Initialize fishing system
+    this.fishingSystem = new FishingSystem(this.scene);
 
     // Initialize camera
     const aspect = window.innerWidth / window.innerHeight;
@@ -108,36 +120,45 @@ export class Game {
    * Setup ambient and directional lighting for cel-shaded, softer look
    */
   private setupLighting(): void {
-    // Bright, warm ambient light for overall illumination
-    const ambientLight = new AmbientLight(0xfff4e6, 0.7); // Warm white
+    // Hemisphere light for realistic sky/ground ambient lighting
+    const hemisphereLight = new HemisphereLight(
+      0xffffeb, // Sky color - warm white
+      0x7dd3fc, // Ground color - light blue (matches water)
+      0.6
+    );
+    this.scene.add(hemisphereLight);
+
+    // Subtle ambient light for base illumination
+    const ambientLight = new AmbientLight(0xfff4e6, 0.3); // Warm white, reduced intensity
     this.scene.add(ambientLight);
 
-    // Main directional light (sun) with warmer tone and softer intensity
-    const sunLight = new DirectionalLight(0xfff9e3, 0.6); // Warm sunlight
-    sunLight.position.set(50, 80, 50);
+    // Main directional light (sun) with enhanced shadows
+    const sunLight = new DirectionalLight(0xfffaed, 0.8); // Bright warm sunlight
+    sunLight.position.set(50, 100, 50);
     sunLight.castShadow = true;
 
-    // Configure shadow properties - softer shadows
-    sunLight.shadow.mapSize.width = 1024;
-    sunLight.shadow.mapSize.height = 1024;
+    // Enhanced shadow properties for better quality
+    sunLight.shadow.mapSize.width = 2048; // Higher resolution
+    sunLight.shadow.mapSize.height = 2048;
     sunLight.shadow.camera.near = 0.5;
     sunLight.shadow.camera.far = 500;
-    sunLight.shadow.camera.left = -50;
-    sunLight.shadow.camera.right = 50;
-    sunLight.shadow.camera.top = 50;
-    sunLight.shadow.camera.bottom = -50;
-    sunLight.shadow.bias = -0.0001;
+    sunLight.shadow.camera.left = -60;
+    sunLight.shadow.camera.right = 60;
+    sunLight.shadow.camera.top = 60;
+    sunLight.shadow.camera.bottom = -60;
+    sunLight.shadow.bias = -0.00005; // Reduced bias for sharper shadows
+    sunLight.shadow.normalBias = 0.02;
 
     this.scene.add(sunLight);
 
-    // Secondary fill light with cooler blue tone for contrast
-    const fillLight = new DirectionalLight(0xa3c9ff, 0.35); // Cool sky blue
+    // Secondary fill light with cooler blue tone for contrast and depth
+    const fillLight = new DirectionalLight(0x9ec8ff, 0.4); // Cool sky blue, slightly stronger
     fillLight.position.set(-40, 60, -40);
     this.scene.add(fillLight);
 
-    // Optional: rim light for character definition
-    const rimLight = new DirectionalLight(0xffd4a3, 0.25); // Warm rim
-    rimLight.position.set(0, 30, -50);
+    // Rim light for character definition and highlights
+    const rimLight = new DirectionalLight(0xffd9a8, 0.3); // Warm golden rim
+    rimLight.position.set(0, 40, -60);
     this.scene.add(rimLight);
   }
 
@@ -326,6 +347,20 @@ export class Game {
     // Update villagers (idle animation)
     for (const villager of this.villagers) {
       villager.update(deltaTime);
+    }
+
+    // Update fishing system (bobber animation and fish catching)
+    if (this.fishingSystem) {
+      this.fishingSystem.update(deltaTime);
+
+      // Auto reel-in when fish is caught
+      if (this.fishingSystem.getState() === 'caught') {
+        const fish = this.fishingSystem.reelIn();
+        if (fish) {
+          this.inventory.addItem(fish.fishType, 1);
+          console.log(`🐟 Added ${fish.displayName} to inventory!`);
+        }
+      }
     }
 
     // Update camera
@@ -540,6 +575,13 @@ export class Game {
    */
   private onTileClick(gridPos: { x: number; z: number }): void {
     if (!this.character || !this.pathfinder || !this.tileMap) {
+      return;
+    }
+
+    // Check if clicked on water tile - start fishing instead
+    const tileData = this.tileMap.getTileData(gridPos.x, gridPos.z);
+    if (tileData && tileData.type === 'water') {
+      this.handleFishing(gridPos);
       return;
     }
 
@@ -760,12 +802,18 @@ export class Game {
    * Handle fishing action
    */
   public handleFishing(gridPos: { x: number; z: number }): void {
-    if (!this.character || !this.tileMap) return;
+    if (!this.character || !this.tileMap || !this.fishingSystem) return;
 
     // Check if the tile is water
     const tile = this.tileMap.getTileData(gridPos.x, gridPos.z);
     if (!tile || tile.type !== 'water') {
       console.log('⚠️ Can only fish in water!');
+      return;
+    }
+
+    // Check if already fishing
+    if (this.fishingSystem.isFishing()) {
+      console.log('🎣 Already fishing!');
       return;
     }
 
@@ -776,19 +824,9 @@ export class Game {
     const isAdjacent = (dx === 1 && dz === 0) || (dx === 0 && dz === 1);
 
     if (isAdjacent) {
-      // Fish immediately
-      console.log('🎣 Fishing...');
-
-      // Random chance to catch fish (70% success)
-      const success = Math.random() < 0.7;
-
-      if (success) {
-        const fishCaught = 1 + Math.floor(Math.random() * 3); // 1-3 fish
-        this.inventory.addItem('food', fishCaught);
-        console.log(`🐟 Caught ${fishCaught} fish!`);
-      } else {
-        console.log('🎣 The fish got away!');
-      }
+      // Start fishing with animated bobber
+      const worldPos = new Vector3(gridPos.x, tile.height, gridPos.z);
+      this.fishingSystem.startFishing(worldPos);
     } else {
       // Walk to water edge first
       const adjacentTile = this.findAdjacentWalkableTile(gridPos.x, gridPos.z);
@@ -802,6 +840,7 @@ export class Game {
           const vectorPath = path.map((p) => new Vector3(p.x, 0, p.z));
           this.character.setPath(vectorPath);
           console.log(`🚶 Walking to fishing spot...`);
+          // TODO: Start fishing when character reaches the spot
         }
       }
     }

@@ -26,9 +26,9 @@ export const Colors = {
 
   // Water
   water: {
-    bright: 0x3498db,
-    aqua: 0x56ccf2,
-    deep: 0x2980b9,
+    bright: 0x7dd3fc, // Beautiful light blue
+    aqua: 0x5fd3f3,   // Light turquoise
+    deep: 0x4299e1,   // Lighter deep blue
   },
 
   // Magic & Accents

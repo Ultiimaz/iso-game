@@ -30,6 +30,12 @@ export enum ItemType {
   // Food
   COOKED_MEAT = 'cooked_meat',
   BREAD = 'bread',
+
+  // Fish
+  RAW_FISH = 'raw_fish',
+  COOKED_FISH = 'cooked_fish',
+  TROPICAL_FISH = 'tropical_fish',
+  GOLDEN_FISH = 'golden_fish',
 }
 
 export interface InventoryItem {
@@ -265,6 +271,32 @@ export class Inventory {
         return {
           name: 'Bread',
           description: 'Fresh baked bread',
+          maxStack: 16,
+        };
+
+      // Fish
+      case ItemType.RAW_FISH:
+        return {
+          name: 'Raw Fish',
+          description: 'Fresh fish from the water',
+          maxStack: 64,
+        };
+      case ItemType.COOKED_FISH:
+        return {
+          name: 'Cooked Fish',
+          description: 'Delicious cooked fish',
+          maxStack: 64,
+        };
+      case ItemType.TROPICAL_FISH:
+        return {
+          name: 'Tropical Fish',
+          description: 'Colorful tropical fish',
+          maxStack: 64,
+        };
+      case ItemType.GOLDEN_FISH:
+        return {
+          name: 'Golden Fish',
+          description: 'Rare and valuable golden fish!',
           maxStack: 16,
         };
 
