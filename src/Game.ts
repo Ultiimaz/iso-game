@@ -35,6 +35,8 @@ import { VillageGenerator } from './world/VillageGenerator';
 import { InteriorManager } from './world/InteriorManager';
 import { Villager } from './entities/Villager';
 import { NetworkManager } from './network/NetworkManager';
+import { RemotePlayer } from './network/RemotePlayer';
+import { ConnectedMessage, PlayerJoinMessage, PlayerLeaveMessage, PlayerUpdateMessage } from './network/NetworkProtocol';
 
 /**
  * Main game orchestrator
@@ -68,6 +70,9 @@ export class Game {
   // Multiplayer
   private networkManager: NetworkManager | null = null;
   private chatUI: ChatUI | null = null;
+  private remotePlayers: Map<string, RemotePlayer> = new Map();
+  private lastPositionUpdate: number = 0;
+  private positionUpdateInterval: number = 50; // Send position every 50ms (20Hz)
 
   // Lighting references for day/night cycle
   private sunLight: DirectionalLight | null = null;
@@ -235,7 +240,99 @@ export class Game {
     // Create chat UI
     this.chatUI = new ChatUI(this.networkManager);
 
+    // Setup network event callbacks
+    this.setupNetworkCallbacks();
+
     console.log('💬 Chat system initialized. Press T to open chat.');
+  }
+
+  /**
+   * Setup network event callbacks for multiplayer
+   */
+  private setupNetworkCallbacks(): void {
+    if (!this.networkManager) return;
+
+    // Handle successful connection
+    this.networkManager.onConnected((data: ConnectedMessage) => {
+      console.log(`🌍 Connected to server! Received world state with ${data.players.length} other players`);
+
+      // Spawn existing players
+      for (const playerData of data.players) {
+        this.addRemotePlayer(playerData.playerId, playerData.playerName, playerData.x, playerData.z);
+      }
+    });
+
+    // Handle new player joining
+    this.networkManager.onPlayerJoin((data: PlayerJoinMessage) => {
+      console.log(`👤 Player joined: ${data.player.playerName}`);
+      this.addRemotePlayer(
+        data.player.playerId,
+        data.player.playerName,
+        data.player.x,
+        data.player.z
+      );
+    });
+
+    // Handle player leaving
+    this.networkManager.onPlayerLeave((data: PlayerLeaveMessage) => {
+      console.log(`👋 Player left: ${data.playerId}`);
+      this.removeRemotePlayer(data.playerId);
+    });
+
+    // Handle player position updates
+    this.networkManager.onPlayerUpdate((data: PlayerUpdateMessage) => {
+      const player = this.remotePlayers.get(data.playerId);
+      if (player) {
+        player.setTargetPosition(data.x, data.z);
+        player.setAnimation(data.animation);
+      }
+    });
+  }
+
+  /**
+   * Add a remote player to the game
+   */
+  private addRemotePlayer(playerId: string, playerName: string, x: number, z: number): void {
+    // Don't add if already exists
+    if (this.remotePlayers.has(playerId)) return;
+
+    // Create remote player
+    const remotePlayer = new RemotePlayer(playerId, playerName, x, z);
+
+    // Get tile height at spawn position
+    if (this.tileMap) {
+      const tileData = this.tileMap.getTileData(x, z);
+      if (tileData) {
+        remotePlayer.setTileHeight(tileData.height);
+      }
+    }
+
+    // Add to scene
+    this.scene.add(remotePlayer.getGroup());
+
+    // Store reference
+    this.remotePlayers.set(playerId, remotePlayer);
+
+    console.log(`✅ Added remote player: ${playerName} at (${x}, ${z})`);
+  }
+
+  /**
+   * Remove a remote player from the game
+   */
+  private removeRemotePlayer(playerId: string): void {
+    const player = this.remotePlayers.get(playerId);
+    if (!player) return;
+
+    // Remove from scene
+    this.scene.remove(player.getGroup());
+
+    // Cleanup
+    player.dispose();
+
+    // Remove from map
+    this.remotePlayers.delete(playerId);
+
+    console.log(`🗑️ Removed remote player: ${playerId}`);
   }
 
   /**
@@ -432,8 +529,37 @@ export class Game {
       }
     }
 
+    // Update multiplayer
+    this.updateMultiplayer(deltaTime);
+
     // Update camera
     this.camera.update(deltaTime);
+  }
+
+  /**
+   * Update multiplayer systems (remote players, position sync)
+   */
+  private updateMultiplayer(deltaTime: number): void {
+    if (!this.networkManager || !this.networkManager.isConnected()) return;
+
+    // Update remote players
+    for (const remotePlayer of this.remotePlayers.values()) {
+      remotePlayer.update(deltaTime);
+
+      // Update name tags
+      remotePlayer.updateNameTag(this.camera.getCamera(), this.canvas);
+    }
+
+    // Send local player position updates (throttled to 20Hz)
+    const now = performance.now();
+    if (this.character && now - this.lastPositionUpdate >= this.positionUpdateInterval) {
+      const pos = this.character.getGridPosition();
+      const isWalking = this.character.isMoving();
+      const animation = isWalking ? 'walking' : 'idle';
+
+      this.networkManager.sendPlayerMove(pos.x, pos.z, animation);
+      this.lastPositionUpdate = now;
+    }
   }
 
   /**
